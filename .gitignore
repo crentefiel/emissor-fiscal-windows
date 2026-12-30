@@ -1,0 +1,24 @@
+# Dados locais, certificados e notas fiscais reais (NUNCA versionar)
+data/
+Notas/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.pfx
+*.p12
+*.pem
+*.key
+*.cer
+*.crt
+.env
+.env.*
+
+# Artefatos de build e instalador
+EmissorFiscal.exe
+bin/FiscalBridge.exe
+runtime/
+staging/
+release/
+node_modules/
+*.log

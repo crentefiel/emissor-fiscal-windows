@@ -1,0 +1,15 @@
+{
+  "name": "emissor-fiscal-windows",
+  "version": "1.0.0",
+  "description": "Emissor Fiscal Desktop para Windows (NF-e 55, NFC-e 65, NFS-e Nacional, Estoque, Clientes e Certificado Digital A1 DPAPI).",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node src/server/server.mjs",
+    "test": "node --test tests/smoke.test.mjs",
+    "build:native": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1"
+  }
+}
