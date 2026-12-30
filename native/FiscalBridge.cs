@@ -663,6 +663,11 @@ namespace EmissorFiscal.Bridge {
             string tempPfx = Path.Combine(Path.GetTempPath(), "emissor_test_" + Guid.NewGuid().ToString("N") + ".pfx");
             string psScript = @"
 $ErrorActionPreference = 'Stop'
+Import-Module Microsoft.PowerShell.Security -ErrorAction SilentlyContinue | Out-Null
+Import-Module PKI -ErrorAction SilentlyContinue | Out-Null
+if (-not (Get-PSDrive -Name Cert -ErrorAction SilentlyContinue)) {
+    New-PSDrive -Name Cert -PSProvider Certificate -Root '\' -ErrorAction Stop | Out-Null
+}
 $cn = '" + EscapePsSingleQuoted(cn) + @"'
 $pwdPlain = '" + EscapePsSingleQuoted(password) + @"'
 $outFile = '" + EscapePsSingleQuoted(tempPfx) + @"'
