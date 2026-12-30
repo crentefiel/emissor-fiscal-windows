@@ -18,6 +18,7 @@ try {
 
     Write-Host 'Compilando bin\FiscalBridge.exe...'
     & $csc /nologo /optimize+ /target:exe /out:bin\FiscalBridge.exe `
+        /r:System.Core.dll `
         /r:System.Security.dll `
         /r:System.Web.Extensions.dll `
         /r:System.Windows.Forms.dll `

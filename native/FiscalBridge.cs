@@ -657,71 +657,32 @@ namespace EmissorFiscal.Bridge {
         }
 
         private static Dictionary<string, object> HandleMakeTestPfx(Dictionary<string, object> req) {
-            string cn = GetString(req, "cn", "GRAFICA TESTE LTDA:12345678000195");
+            string cn = GetString(req, "cn", "GRAFICA TESTE LTDA:12345678000195").Trim();
             string password = GetString(req, "password", "teste");
+            string subject = cn.StartsWith("CN=", StringComparison.OrdinalIgnoreCase) ? cn : "CN=" + cn;
 
-            string tempPfx = Path.Combine(Path.GetTempPath(), "emissor_test_" + Guid.NewGuid().ToString("N") + ".pfx");
-            string psScript = @"
-$ErrorActionPreference = 'Stop'
-Import-Module Microsoft.PowerShell.Security -ErrorAction SilentlyContinue | Out-Null
-Import-Module PKI -ErrorAction SilentlyContinue | Out-Null
-if (-not (Get-PSDrive -Name Cert -ErrorAction SilentlyContinue)) {
-    New-PSDrive -Name Cert -PSProvider Certificate -Root '\' -ErrorAction Stop | Out-Null
-}
-$cn = '" + EscapePsSingleQuoted(cn) + @"'
-$pwdPlain = '" + EscapePsSingleQuoted(password) + @"'
-$outFile = '" + EscapePsSingleQuoted(tempPfx) + @"'
-$subject = if ($cn -match '^\s*CN\s*=') { $cn } else { 'CN=' + $cn }
-$cert = $null
-try {
-    $cert = New-SelfSignedCertificate -Subject $subject -CertStoreLocation 'Cert:\CurrentUser\My' -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy Exportable -KeyUsage DigitalSignature,KeyEncipherment -HashAlgorithm SHA256 -NotAfter (Get-Date).AddYears(1)
-    $sec = ConvertTo-SecureString -String $pwdPlain -Force -AsPlainText
-    Export-PfxCertificate -Cert $cert -FilePath $outFile -Password $sec | Out-Null
-} finally {
-    if ($cert -and $cert.Thumbprint) {
-        Remove-Item -Path ('Cert:\CurrentUser\My\' + $cert.Thumbprint) -Force -ErrorAction SilentlyContinue
-    }
-}
-";
-            try {
-                string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(psScript));
-                var psi = new ProcessStartInfo {
-                    FileName = "powershell.exe",
-                    Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + encoded,
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true
-                };
-                using (Process proc = Process.Start(psi)) {
-                    string stdout = proc.StandardOutput.ReadToEnd();
-                    string stderr = proc.StandardError.ReadToEnd();
-                    proc.WaitForExit(30000);
-                    if (!proc.HasExited) {
-                        try { proc.Kill(); } catch { }
-                        throw new TimeoutException("Tempo esgotado ao gerar certificado de teste.");
-                    }
-                    if (proc.ExitCode != 0) {
-                        throw new InvalidOperationException("Falha ao gerar certificado de teste: " + (string.IsNullOrWhiteSpace(stderr) ? stdout : stderr));
-                    }
+            using (RSA rsa = RSA.Create(2048)) {
+                var certReq = new CertificateRequest(
+                    subject,
+                    rsa,
+                    HashAlgorithmName.SHA256,
+                    RSASignaturePadding.Pkcs1
+                );
+                certReq.CertificateExtensions.Add(
+                    new X509KeyUsageExtension(
+                        X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.KeyEncipherment,
+                        false
+                    )
+                );
+                DateTimeOffset now = DateTimeOffset.UtcNow;
+                using (X509Certificate2 cert = certReq.CreateSelfSigned(now.AddMinutes(-5), now.AddYears(1))) {
+                    byte[] pfxBytes = cert.Export(X509ContentType.Pfx, password ?? string.Empty);
+                    return new Dictionary<string, object> {
+                        { "ok", true },
+                        { "pfxBase64", Convert.ToBase64String(pfxBytes) }
+                    };
                 }
-                if (!File.Exists(tempPfx)) {
-                    throw new FileNotFoundException("Arquivo PFX de teste não foi criado.", tempPfx);
-                }
-                byte[] pfxBytes = File.ReadAllBytes(tempPfx);
-                return new Dictionary<string, object> {
-                    { "ok", true },
-                    { "pfxBase64", Convert.ToBase64String(pfxBytes) }
-                };
-            } finally {
-                try {
-                    if (File.Exists(tempPfx)) File.Delete(tempPfx);
-                } catch { }
             }
-        }
-
-        private static string EscapePsSingleQuoted(string value) {
-            return (value ?? string.Empty).Replace("'", "''");
         }
 
         private static string GetString(Dictionary<string, object> d, string key, string def = "") {

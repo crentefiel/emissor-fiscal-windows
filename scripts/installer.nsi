@@ -43,7 +43,7 @@ Section "Aplicativo Principal" SEC_MAIN
   ; Fecha instancias anteriores desta instalacao
   nsExec::ExecToLog 'taskkill /F /IM "${APP_EXE}"'
   nsExec::ExecToLog 'taskkill /F /IM "FiscalBridge.exe"'
-  nsExec::ExecToLog 'powershell -NoProfile -Command "Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq ''$INSTDIR\runtime\node.exe'' } | Stop-Process -Force"'
+  nsExec::ExecToLog 'powershell -NoProfile -Command "[System.Diagnostics.Process]::GetProcessesByName(''node'') | ForEach-Object { try { if ($_.MainModule.FileName -ieq ''$INSTDIR\runtime\node.exe'') { $_.Kill() } } catch {} }"'
 
   SetOutPath "$INSTDIR"
   File "${PAYLOAD_DIR}\EmissorFiscal.exe"
@@ -89,7 +89,7 @@ SectionEnd
 Section "Uninstall"
   nsExec::ExecToLog 'taskkill /F /IM "${APP_EXE}"'
   nsExec::ExecToLog 'taskkill /F /IM "FiscalBridge.exe"'
-  nsExec::ExecToLog 'powershell -NoProfile -Command "Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq ''$INSTDIR\runtime\node.exe'' } | Stop-Process -Force"'
+  nsExec::ExecToLog 'powershell -NoProfile -Command "[System.Diagnostics.Process]::GetProcessesByName(''node'') | ForEach-Object { try { if ($_.MainModule.FileName -ieq ''$INSTDIR\runtime\node.exe'') { $_.Kill() } } catch {} }"'
 
   Delete "$INSTDIR\EmissorFiscal.exe"
   Delete "$INSTDIR\LICENSE"
